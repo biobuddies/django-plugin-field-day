@@ -42,7 +42,7 @@ cssbeautifier==1.15.4
     # via djlint
 dj-database-url==3.1.2
     # via django-plugin-database-url
-django==6.0.5
+django==6.0.11
     # via
     #   django-plugin-field-day (pyproject.toml)
     #   dj-database-url
