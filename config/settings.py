@@ -105,4 +105,5 @@ USE_TZ = True
 
 STATIC_URL = 'static/'
 
+FIELD_DAY_MODELS = ('Country', 'Region')
 djp.settings(globals())

@@ -1,13 +1,17 @@
 """Tests for django-plugin-field-day."""
 
+from pathlib import Path
+
 from django.contrib.auth.models import User
+from django.core.exceptions import ImproperlyConfigured
 from django.db import NotSupportedError, connections
 from django.db.models import Value
 from django.db.models.functions import Now
 from pytest import mark, raises
 from pytest_django.fixtures import SettingsWrapper
 
-from django_plugin_field_day import Left, Right, StrFTime
+from django_plugin_field_day import Left, Right, StrFTime, detect_models
+from django_plugin_field_day import settings as install_settings
 
 
 @mark.django_db
@@ -128,3 +132,70 @@ def test_strftime_now_utc_offset():
         .first()
         or ''
     ).endswith('+00:00')
+
+
+@mark.parametrize(
+    ('chosen', 'expected'),
+    (
+        ({}, []),
+        ({'FIELD_DAY_MODELS': ('Country', 'Region')}, ['django_plugin_field_day.addresses']),
+    ),
+)
+def test_settings_installs_apps_of_chosen_models(chosen: dict, expected: list, tmp_path: Path):
+    current_settings = {'BASE_DIR': tmp_path, 'INSTALLED_APPS': ['djp'], **chosen}
+
+    install_settings(current_settings)
+
+    assert current_settings['INSTALLED_APPS'] == ['djp', *expected]
+
+
+@mark.parametrize(
+    'source',
+    (
+        'from django_plugin_field_day.addresses.models import Region\n',
+        "ForeignKey('django_plugin_field_day.Country', on_delete=CASCADE)\n",
+        "ForeignKey(to='django_plugin_field_day.region', on_delete=CASCADE)\n",
+    ),
+)
+def test_settings_detects_imports_and_references(source: str, tmp_path: Path):
+    (tmp_path / 'app').mkdir()
+    (tmp_path / 'app' / 'models.py').write_text(source)
+    current_settings = {'BASE_DIR': tmp_path, 'INSTALLED_APPS': []}
+
+    install_settings(current_settings)
+
+    assert current_settings['FIELD_DAY_MODELS'] == ('Country', 'Region')
+    assert current_settings['INSTALLED_APPS'] == ['django_plugin_field_day.addresses']
+
+
+def test_detect_models_skips_hidden_directories_and_syntax_errors(tmp_path: Path):
+    (tmp_path / '.venv').mkdir()
+    (tmp_path / '.venv' / 'models.py').write_text(
+        'from django_plugin_field_day.addresses.models import Country\n'
+    )
+    (tmp_path / 'broken.py').write_text('def (\n')
+
+    assert detect_models(tmp_path) == set()
+
+
+def test_explicit_empty_models_override_detection(tmp_path: Path):
+    (tmp_path / 'models.py').write_text(
+        'from django_plugin_field_day.addresses.models import Country\n'
+    )
+    current_settings = {'BASE_DIR': tmp_path, 'FIELD_DAY_MODELS': (), 'INSTALLED_APPS': []}
+
+    install_settings(current_settings)
+
+    assert current_settings['INSTALLED_APPS'] == []
+
+
+@mark.parametrize(
+    ('models', 'message'),
+    (
+        (('Country',), "also name \\['Region'\\]"),
+        (('Countries',), "Unknown FIELD_DAY_MODELS \\['Countries'\\]"),
+    ),
+)
+def test_settings_rejects_unknown_or_partial_apps(message: str, models: tuple):
+    with raises(ImproperlyConfigured, match=message):
+        install_settings({'FIELD_DAY_MODELS': models, 'INSTALLED_APPS': []})
