@@ -141,8 +141,8 @@ def urlpatterns() -> list:
     return []
 
 
-APPS_BY_MODEL = {'Country': 'addresses', 'Region': 'addresses'}
-LABELS_BY_APP = {'addresses': 'django_plugin_field_day'}
+APPS_BY_MODEL = {'Country': 'addresses', 'Marker': 'markers', 'Region': 'addresses'}
+LABELS_BY_APP = {'addresses': 'django_plugin_field_day', 'markers': 'field_day_markers'}
 
 
 def detect_models(root: Path) -> set[str]:
