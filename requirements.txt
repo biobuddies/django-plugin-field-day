@@ -24,14 +24,21 @@ certifi==2026.4.22
     # via requests
 cffi==2.0.0
     # via cryptography
+chardet==7.7.0
+    # via
+    #   diff-cover
+    #   sqlfluff
 charset-normalizer==3.4.7
     # via requests
 click==8.3.3
     # via
     #   cookiecutter
     #   djlint
+    #   sqlfluff
 colorama==0.4.6
-    # via djlint
+    # via
+    #   djlint
+    #   sqlfluff
 cookiecutter==2.7.1
     # via django-plugin-field-day (pyproject.toml)
 coverage==7.14.0
@@ -40,6 +47,8 @@ cryptography==48.0.0
     # via secretstorage
 cssbeautifier==1.15.4
     # via djlint
+diff-cover==12.0.0
+    # via sqlfluff
 dj-database-url==3.1.2
     # via django-plugin-database-url
 django==6.0.5
@@ -83,7 +92,7 @@ frozenlist==1.8.0
     # via
     #   aiohttp
     #   aiosignal
-hadolint-py @ git+https://github.com/AleksaC/hadolint-py.git@6e7504451511eaeb62a3e7f14d63b0296cbf86eb
+hadolint-py @ git+https://github.com/AleksaC/hadolint-py.git@8a53051b5623bd74fe751b7865ed9407f4d59911
     # via django-plugin-field-day (pyproject.toml)
 id==1.6.1
     # via twine
@@ -104,7 +113,10 @@ jeepney==0.9.0
     #   keyring
     #   secretstorage
 jinja2==3.1.6
-    # via cookiecutter
+    # via
+    #   cookiecutter
+    #   diff-cover
+    #   sqlfluff
 jsbeautifier==1.15.4
     # via
     #   cssbeautifier
@@ -140,9 +152,13 @@ packaging==26.2
 pathspec==1.1.1
     # via
     #   djlint
+    #   sqlfluff
     #   yamllint
+platformdirs==4.16.0
+    # via sqlfluff
 pluggy==1.6.0
     # via
+    #   diff-cover
     #   djp
     #   pytest
     #   pytest-cov
@@ -156,6 +172,7 @@ pycparser==3.0
     # via cffi
 pygments==2.20.0
     # via
+    #   diff-cover
     #   pytest
     #   readme-renderer
     #   rich
@@ -180,11 +197,14 @@ pyyaml==6.0.3
     # via
     #   cookiecutter
     #   djlint
+    #   sqlfluff
     #   yamllint
 readme-renderer==44.0
     # via twine
 regex==2026.5.9
-    # via djlint
+    # via
+    #   djlint
+    #   sqlfluff
 requests==2.34.2
     # via
     #   cookiecutter
@@ -215,14 +235,20 @@ six==1.17.0
     #   cssbeautifier
     #   jsbeautifier
     #   python-dateutil
+sqlfluff==4.6.1
+    # via django-plugin-field-day (pyproject.toml)
 sqlparse==0.5.5
     # via django
+tblib==3.2.2
+    # via sqlfluff
 text-unidecode==1.3
     # via python-slugify
 tokenize-rt==6.2.0
     # via django-upgrade
 tqdm==4.67.3
-    # via djlint
+    # via
+    #   djlint
+    #   sqlfluff
 trove-classifiers==2026.5.7.17
     # via validate-pyproject
 twine==6.2.0
