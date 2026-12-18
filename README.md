@@ -241,6 +241,26 @@ Place.objects.annotate(
 ).filter(great_circle_meters__lt=5_000).order_by('great_circle_meters')
 ```
 
+### Marker
+
+`Marker` is a styled map point: microdegree `latitude` and `longitude`, a `name`, lowercase hex
+`background_color` and optional `foreground_color`, an `icon` (emoji or a name such as
+`maki:cafe`), and `size_pixels` for scaling by spending or any other weight. A blank foreground
+picks black or white, whichever contrasts more. Check constraints enforce colors and coordinate
+ranges in the database too.
+
+`to_geojson_feature()` emits [simplestyle-spec](https://github.com/mapbox/simplestyle-spec)
+properties (`title`, `marker-color`, `marker-symbol`) plus `foreground-color` and `size-pixels`,
+ready for Leaflet's `L.geoJSON`.
+
+```python
+from django_plugin_field_day.models import Marker
+
+Marker.objects.create(
+    background_color='#e69f00', icon='☕', latitude=35.779591, longitude=-78.638176, name='Cafe'
+).to_geojson_feature()
+```
+
 ### Country reference table
 
 The `Country` model is a naturally keyed ISO 3166-1 alpha-2 table: the two-letter `code` is the
