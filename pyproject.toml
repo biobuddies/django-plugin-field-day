@@ -62,6 +62,8 @@ packages = [
     'field_day',
     'field_day.addresses',
     'field_day.addresses.migrations',
+    'field_day.markers',
+    'field_day.markers.migrations',
 ]
 
 [tool.setuptools_scm]
