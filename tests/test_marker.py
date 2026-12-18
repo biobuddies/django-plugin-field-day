@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError
 from django.db import IntegrityError
 from pytest import mark, raises
 
-from django_plugin_field_day.models import Marker
+from django_plugin_field_day.markers.models import Marker
 
 
 @mark.django_db

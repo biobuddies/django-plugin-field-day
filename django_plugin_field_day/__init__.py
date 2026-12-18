@@ -128,7 +128,8 @@ class StrFTime(Func):
 
 @djp.hookimpl
 def installed_apps() -> list:
-    return ['django_plugin_field_day']
+    # settings() below adds the table apps, because only it sees the consumer's settings
+    return []
 
 
 @djp.hookimpl
@@ -138,9 +139,12 @@ def urlpatterns() -> list:
 
 
 @djp.hookimpl
-def settings(current_settings: Any) -> None:
-    # Make changes to the Django settings.py globals here
-    pass
+def settings(current_settings: dict[str, Any]) -> None:
+    """Install the table apps named in FIELD_DAY_APPS, by default all of them."""
+    current_settings['INSTALLED_APPS'] += [
+        f'django_plugin_field_day.{name}'
+        for name in current_settings.get('FIELD_DAY_APPS', ('addresses', 'markers'))
+    ]
 
 
 @djp.hookimpl

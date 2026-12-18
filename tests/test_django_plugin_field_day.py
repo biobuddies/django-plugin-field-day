@@ -8,6 +8,7 @@ from pytest import mark, raises
 from pytest_django.fixtures import SettingsWrapper
 
 from django_plugin_field_day import Left, Right, StrFTime
+from django_plugin_field_day import settings as install_settings
 
 
 @mark.django_db
@@ -128,3 +129,19 @@ def test_strftime_now_utc_offset():
         .first()
         or ''
     ).endswith('+00:00')
+
+
+@mark.parametrize(
+    ('chosen', 'expected'),
+    (
+        ({}, ['django_plugin_field_day.addresses', 'django_plugin_field_day.markers']),
+        ({'FIELD_DAY_APPS': ('markers',)}, ['django_plugin_field_day.markers']),
+        ({'FIELD_DAY_APPS': ()}, []),
+    ),
+)
+def test_settings_installs_chosen_table_apps(chosen: dict, expected: list):
+    current_settings = {'INSTALLED_APPS': ['djp'], **chosen}
+
+    install_settings(current_settings)
+
+    assert current_settings['INSTALLED_APPS'] == ['djp', *expected]

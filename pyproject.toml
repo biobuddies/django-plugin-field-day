@@ -58,7 +58,13 @@ django_plugin_field_day = 'django_plugin_field_day'
 source = 'https://github.com/biobuddies/django-plugin-field-day'
 
 [tool.setuptools]
-packages = ['django_plugin_field_day', 'django_plugin_field_day.migrations']
+packages = [
+    'django_plugin_field_day',
+    'django_plugin_field_day.addresses',
+    'django_plugin_field_day.addresses.migrations',
+    'django_plugin_field_day.markers',
+    'django_plugin_field_day.markers.migrations',
+]
 
 [tool.setuptools_scm]
 

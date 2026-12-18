@@ -7,7 +7,8 @@ import django_plugin_field_day.fields
 
 
 class Migration(migrations.Migration):
-    dependencies: Final = [('django_plugin_field_day', '0002_region')]
+    dependencies: Final = []
+    initial = True
 
     operations: Final = [
         migrations.CreateModel(

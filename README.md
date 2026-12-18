@@ -254,7 +254,7 @@ properties (`title`, `marker-color`, `marker-symbol`) plus `foreground-color` an
 ready for Leaflet's `L.geoJSON`.
 
 ```python
-from django_plugin_field_day.models import Marker
+from django_plugin_field_day.markers.models import Marker
 
 Marker.objects.create(
     background_color='#e69f00', icon='☕', latitude=35.779591, longitude=-78.638176, name='Cafe'
@@ -268,18 +268,26 @@ primary key, `name` comes straight from Chromium's libaddressinput, and `part_of
 dependent territory to its sovereign, so Puerto Rico and the US Virgin Islands resolve to the
 US. Room remains for later columns such as a country-level postal-code regex.
 
-DJP registers the app for you: `djp.settings(globals())` runs this plugin's `installed_apps`
-hook, so `migrate` creates and loads the table with no `INSTALLED_APPS` edit.
 
 ```python
-from django_plugin_field_day.models import Country
+from django_plugin_field_day.addresses.models import Country
 
 Country.objects.filter(part_of='US').values_list('code', flat=True)
 ```
 
-TODO: djp injection is all-or-nothing, so installing the plugin for `Left`, `Right`, or
-`StrFTime` also loads the Country data migration. Split the address tables into their own app
-(or gate the migration on a setting) so consumers opt into the reference data.
+### Choosing tables
+
+`Left`, `Right`, `StrFTime`, and the microdegree fields need no installed app. Tables come in
+two apps: `addresses` (Country and Region) and `markers` (Marker). By default
+`djp.settings(globals())` installs both; set `FIELD_DAY_APPS` before that call to choose:
+
+```python
+FIELD_DAY_APPS = ('markers',)  # or () for no tables
+djp.settings(globals())
+```
+
+The addresses app keeps the original `django_plugin_field_day` label, so databases migrated
+before the split keep their tables and migration history.
 
 ## See Also
 
