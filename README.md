@@ -202,6 +202,45 @@ qs = (
 )
 ```
 
+### Latitude and longitude as integer microdegrees
+
+`MicrodegreeLatitudeField` and `MicrodegreeLongitudeField` read and write float degrees but store
+`round(degrees * 1_000_000)` microdegrees in an integer column: 11&nbsp;cm resolution, exact
+equality and uniqueness, and 4&nbsp;bytes per coordinate in SQLite instead of an 8-byte double.
+Values with at most six decimal places round-trip unchanged, and validators reject latitudes beyond
+±90 and longitudes beyond ±180. Existing degrees × 10<sup>6</sup> `IntegerField` columns switch over
+with no schema change.
+
+```python
+from django.db.models import Model
+
+from field_day.fields import MicrodegreeLatitudeField, MicrodegreeLongitudeField
+
+
+class Place(Model):
+    latitude = MicrodegreeLatitudeField(blank=True, null=True)
+    longitude = MicrodegreeLongitudeField(blank=True, null=True)
+
+
+Place.objects.filter(latitude__range=(35.7, 35.9), longitude__gte=-78.7)
+```
+
+Lookups and aggregates such as `Avg` speak degrees. Arithmetic demands an explicit
+`output_field` and adds microdegrees, so `F('latitude') + 1` moves 11&nbsp;cm north.
+
+`great_circle_meters` (haversine) and `manhattan_meters` (along a meridian, then the
+shorter way along the parallel at the mean latitude) take field names or float degrees and run in
+SQL; [tests/test_microdegree_fields.sql](tests/test_microdegree_fields.sql) shows the query.
+
+```python
+from field_day.fields import great_circle_meters, manhattan_meters
+
+Place.objects.annotate(
+    great_circle_meters=great_circle_meters('latitude', 'longitude', 35.779591, -78.638176),
+    manhattan_meters=manhattan_meters('latitude', 'longitude', 35.779591, -78.638176),
+).filter(great_circle_meters__lt=5_000).order_by('great_circle_meters')
+```
+
 ### Country reference table
 
 The `Country` model is a naturally keyed ISO 3166-1 alpha-2 table: the two-letter `code` is the
