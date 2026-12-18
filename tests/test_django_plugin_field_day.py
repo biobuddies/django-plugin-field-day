@@ -139,6 +139,7 @@ def test_strftime_now_utc_offset():
     (
         ({}, []),
         ({'FIELD_DAY_MODELS': ('Country', 'Region')}, ['django_plugin_field_day.addresses']),
+        ({'FIELD_DAY_MODELS': ('Marker',)}, ['django_plugin_field_day.markers']),
     ),
 )
 def test_settings_installs_apps_of_chosen_models(chosen: dict, expected: list, tmp_path: Path):
