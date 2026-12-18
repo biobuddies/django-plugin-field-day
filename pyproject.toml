@@ -51,13 +51,17 @@ test = [
 ]
 
 [project.entry-points.djp]
-django_plugin_field_day = 'django_plugin_field_day'
+field_day = 'field_day'
 
 [project.urls]
 source = 'https://github.com/biobuddies/django-plugin-field-day'
 
 [tool.setuptools]
-packages = ['django_plugin_field_day', 'django_plugin_field_day.migrations']
+packages = [
+    'field_day',
+    'field_day.addresses',
+    'field_day.addresses.migrations',
+]
 
 [tool.setuptools_scm]
 

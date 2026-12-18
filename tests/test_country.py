@@ -3,7 +3,7 @@
 from django.db import IntegrityError
 from pytest import mark, raises
 
-from django_plugin_field_day.models import Country
+from field_day.models import Country
 
 
 @mark.django_db

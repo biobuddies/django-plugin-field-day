@@ -1,6 +1,9 @@
+from ast import Constant, ImportFrom, parse, walk
+from pathlib import Path
 from typing import Any
 
 import djp
+from django.core.exceptions import ImproperlyConfigured
 from django.db import NotSupportedError
 from django.db.models import CharField, Func, Value
 from django.db.models.expressions import Expression
@@ -128,7 +131,8 @@ class StrFTime(Func):
 
 @djp.hookimpl
 def installed_apps() -> list:
-    return ['django_plugin_field_day']
+    # settings() below installs model apps, because only it sees the consumer's settings
+    return []
 
 
 @djp.hookimpl
@@ -137,10 +141,66 @@ def urlpatterns() -> list:
     return []
 
 
+APPS_BY_MODEL = {'Country': 'addresses', 'Region': 'addresses'}
+
+
+def detect_models(root: Path) -> set[str]:
+    """Find models the project imports from this plugin or names as 'app_label.model' strings.
+
+    Parse source rather than import it: models cannot load before django.setup(). Skip hidden
+    directories such as .venv, node_modules, and this package itself.
+    """
+    package = Path(__file__).parent
+    models_by_lowercase = {model.lower(): model for model in APPS_BY_MODEL}
+    detected = set()
+    for directory, directory_names, file_names in root.walk():
+        directory_names[:] = [
+            name
+            for name in directory_names
+            if not name.startswith('.') and name != 'node_modules' and directory / name != package
+        ]
+        for file_name in (name for name in file_names if name.endswith('.py')):
+            try:
+                tree = parse((directory / file_name).read_bytes())
+            except (SyntaxError, ValueError):
+                continue
+            for node in walk(tree):
+                if isinstance(node, ImportFrom) and (node.module or '').startswith(__name__):
+                    detected |= {alias.name for alias in node.names} & APPS_BY_MODEL.keys()
+                elif isinstance(node, Constant) and isinstance(node.value, str):
+                    label, _, name = node.value.rpartition('.')
+                    model = models_by_lowercase.get(name.lower())
+                    if model and label == f'{__name__}_{APPS_BY_MODEL[model]}':
+                        detected.add(model)
+    return detected
+
+
 @djp.hookimpl
-def settings(current_settings: Any) -> None:
-    # Make changes to the Django settings.py globals here
-    pass
+def settings(current_settings: dict[str, Any]) -> None:
+    """Install the apps holding FIELD_DAY_MODELS, by default those detect_models() finds.
+
+    Django installs whole apps, so models sharing an app must be named together. Detection
+    writes FIELD_DAY_MODELS back, so diffsettings shows what it found.
+    """
+    explicit = current_settings.get('FIELD_DAY_MODELS')
+    chosen = set(
+        detect_models(Path(current_settings.get('BASE_DIR', Path.cwd())))
+        if explicit is None
+        else explicit
+    )
+    if unknown := sorted(chosen - APPS_BY_MODEL.keys()):
+        raise ImproperlyConfigured(f'Unknown FIELD_DAY_MODELS {unknown}')
+    apps = sorted({APPS_BY_MODEL[model] for model in chosen})
+    if explicit is not None and (
+        missing := sorted(
+            model for model, app in APPS_BY_MODEL.items() if app in apps and model not in chosen
+        )
+    ):
+        raise ImproperlyConfigured(f'FIELD_DAY_MODELS must also name {missing}, which share an app')
+    current_settings['FIELD_DAY_MODELS'] = tuple(
+        sorted(model for model, app in APPS_BY_MODEL.items() if app in apps)
+    )
+    current_settings['INSTALLED_APPS'] += [f'field_day.{app}' for app in apps]
 
 
 @djp.hookimpl
