@@ -2,7 +2,7 @@ from typing import Any
 
 import djp
 from django.db import NotSupportedError
-from django.db.models import CharField, Func, Value
+from django.db.models import CharField, CheckConstraint, Func, IntegerField, Model, Q, Value
 from django.db.models.expressions import Expression
 from django.db.models.functions.text import Left as DjangoLeft
 from django.db.models.functions.text import Length, Substr
@@ -124,6 +124,34 @@ class StrFTime(Func):
                 self.template.replace('%%%%z', '%%%%%%%%z')
             ),
         )
+
+
+class IntegerChoicesField(IntegerField):
+    """IntegerField whose database CHECK constraint matches its IntegerChoices.
+
+    full_clean() and the form's <select> already enforce choices; the constraint also stops
+    save() without full_clean(), QuerySet.update(), bulk_create(), loaddata, and raw SQL.
+    """
+
+    def __init__(self, *args: Any, choices: Any, **kwargs: Any) -> None:
+        # Migrations reconstruct choices as a list, but skip contribute_to_class's constraint
+        self.choices_name = getattr(choices, '__qualname__', 'choices')
+        super().__init__(*args, choices=choices, **kwargs)
+
+    def contribute_to_class(self, cls: type[Model], name: str, private_only: bool = False) -> None:  # noqa: FBT002
+        """Add a CHECK constraint named like the Python expression it enforces."""
+        super().contribute_to_class(cls, name, private_only=private_only)
+        if cls.__module__ == '__fake__':
+            return  # Migration state already carries the constraint
+        # Ensure ModelState.from_model() considers constraints
+        cls._meta.original_attrs.setdefault('constraints', [])
+        cls._meta.constraints = [
+            *cls._meta.constraints,
+            CheckConstraint(
+                condition=Q((f'{name}__in', [value for value, _label in self.flatchoices])),
+                name=f'{cls._meta.db_table}.{name} in {self.choices_name}',
+            ),
+        ]
 
 
 @djp.hookimpl
