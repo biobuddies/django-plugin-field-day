@@ -48,6 +48,7 @@ test = [
     'pytest',
     'pytest-cov',
     'pytest-django',
+    'sqlfluff',
 ]
 
 [project.entry-points.djp]
@@ -64,6 +65,12 @@ packages = [
 ]
 
 [tool.setuptools_scm]
+
+[tool.sqlfluff.core]
+dialect = 'sqlite'
+max_line_length = 100
+# Django's redundant parentheses need more than the default 10 fix loops
+runaway_limit = 50
 
 [tool.basedpyright]
 extends = '.biobuddies/basedpyright.toml'
