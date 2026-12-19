@@ -4,11 +4,11 @@ from django.db import migrations, models
 from django.db.backends.base.schema import BaseDatabaseSchemaEditor
 from django.db.migrations.state import StateApps
 
-from django_plugin_field_day.countries import REGIONS
+from field_day.countries import REGIONS
 
 
 def load_regions(apps: StateApps, _schema_editor: BaseDatabaseSchemaEditor) -> None:
-    Region = apps.get_model('django_plugin_field_day', 'Region')
+    Region = apps.get_model('field_day_addresses', 'Region')
     Region.objects.bulk_create(
         Region(code=f'{country}-{suffix}', name=name)
         for country, members in REGIONS.items()
@@ -17,11 +17,11 @@ def load_regions(apps: StateApps, _schema_editor: BaseDatabaseSchemaEditor) -> N
 
 
 def drop_regions(apps: StateApps, _schema_editor: BaseDatabaseSchemaEditor) -> None:
-    apps.get_model('django_plugin_field_day', 'Region').objects.all().delete()
+    apps.get_model('field_day_addresses', 'Region').objects.all().delete()
 
 
 class Migration(migrations.Migration):
-    dependencies: Final = [('django_plugin_field_day', '0001_country')]
+    dependencies: Final = [('field_day_addresses', '0001_country')]
 
     operations: Final = [
         migrations.CreateModel(

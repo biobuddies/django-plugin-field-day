@@ -14,7 +14,7 @@ extend-ignore-re = ['(?Rm)^.*(#|//) *noqa(: *typos)?$']
 
 [files]
 extend-exclude = [
-    'django_plugin_field_day/countries.py',
+    'field_day/countries.py',
     'node_modules/**',
     'postgresql-keyring.asc',
 ]

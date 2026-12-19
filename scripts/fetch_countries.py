@@ -1,4 +1,4 @@
-"""Regenerate django_plugin_field_day/countries.py from Chromium libaddressinput.
+"""Regenerate field_day/countries.py from Chromium libaddressinput.
 
 The index at https://chromium-i18n.appspot.com/ssl-address/data lists ISO 3166-1 alpha-2 codes;
 each per-country document carries the display name and, for many, the ISO 3166-2 subdivisions in
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from aiohttp import ClientSession, TCPConnector
 
-DATA = Path(__file__).resolve().parent.parent / 'django_plugin_field_day'
+DATA = Path(__file__).resolve().parent.parent / 'field_day'
 DATA_URL = 'https://chromium-i18n.appspot.com/ssl-address/data'
 
 # https://trevmex.com/post/826439929093636096/the-us-is-more-than-just-the-us-according-to

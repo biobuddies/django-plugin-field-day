@@ -80,7 +80,7 @@ from django.db.models.functions import Cast, Concat, Replace
 from django.db.models.functions.datetime import Now
 from django.db.models.functions.math import Random
 from django.db.models.functions.text import LPad
-from django_plugin_field_day import Left, Right, StrFTime
+from field_day import Left, Right, StrFTime
 
 qs = User.objects.annotate(
     iso_8601=Concat(
@@ -167,7 +167,7 @@ from django.db.models.functions import Cast, Concat, Length, Replace, Substr
 from django.db.models.functions.datetime import Now
 from django.db.models.functions.math import Random
 from django.db.models.functions.text import LPad
-from django_plugin_field_day import StrFTime
+from field_day import StrFTime
 
 qs = (
     User.objects
@@ -209,18 +209,34 @@ primary key, `name` comes straight from Chromium's libaddressinput, and `part_of
 dependent territory to its sovereign, so Puerto Rico and the US Virgin Islands resolve to the
 US. Room remains for later columns such as a country-level postal-code regex.
 
-DJP registers the app for you: `djp.settings(globals())` runs this plugin's `installed_apps`
-hook, so `migrate` creates and loads the table with no `INSTALLED_APPS` edit.
 
 ```python
-from django_plugin_field_day.models import Country
+from field_day.models import Country
 
 Country.objects.filter(part_of='US').values_list('code', flat=True)
 ```
 
-TODO: djp injection is all-or-nothing, so installing the plugin for `Left`, `Right`, or
-`StrFTime` also loads the Country data migration. Split the address tables into their own app
-(or gate the migration on a setting) so consumers opt into the reference data.
+### Choosing models
+
+Functions such as `Left`, `Right`, and `StrFTime` need only an import. `djp.settings(globals())`
+installs the apps holding the models a project uses, with no `INSTALLED_APPS` edit. It detects them
+by parsing Python files under `BASE_DIR` for imports from this plugin and for strings such as
+`'field_day_addresses.Country'` in foreign keys and migrations, then writes the result to
+`FIELD_DAY_MODELS`; `manage.py diffsettings` shows it. Django installs whole apps, so Country and
+Region come together.
+
+Detection misses dynamic references and other installed apps, and tables follow the code. To
+pin the choice, set `FIELD_DAY_MODELS` before `djp.settings()`; an empty tuple installs no
+tables.
+
+```python
+FIELD_DAY_MODELS = ('Country', 'Region')
+djp.settings(globals())
+```
+
+Each app installs and migrates on its own under a `field_day_<app>` label, which also prefixes its
+tables and string references, such as `'field_day_addresses.Country'` and
+`field_day_addresses_country`. Import every model from `field_day.models`.
 
 ## See Also
 
