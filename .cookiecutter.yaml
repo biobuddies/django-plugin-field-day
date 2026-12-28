@@ -1,9 +1,24 @@
 default_context:
+    classifiers:
+        - 'Framework :: Django'
+        - 'Operating System :: OS Independent'
+        - 'Programming Language :: Python :: 3.12'
+    description: New and improved fields for Django
     languages: Node,Python
+    license: BSD-3-Clause
     python_dependencies:
         - django
         - djp
     python_optional_dependencies:
+        build:
+            - build
+            - twine
+        fetch:
+            - aiohttp
+        interact:
+            - django-plugin-extensions
+        pre-commit:
+            - django-stubs>=6.0.4
+            - setuptools
         test:
-            - pytest
-            - pytest-django
+            - django-plugin-database-url

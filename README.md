@@ -3,7 +3,7 @@
 # django-plugin-field-day
 
 [![PyPI](https://img.shields.io/pypi/v/django-plugin-field-day.svg)](https://pypi.org/project/django-plugin-field-day/)
-[![License](https://img.shields.io/badge/license-BSD%203--Clause-blue.svg)](https://github.com/covingtron/django-plugin-field-day/blob/main/LICENSE)
+[![License](https://img.shields.io/badge/license-BSD%203--Clause-blue.svg)](https://opensource.org/license/bsd-3-clause)
 
 Additional and improved fields for Django
 

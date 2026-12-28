@@ -5,9 +5,9 @@ requires = ['setuptools>=61.0', 'setuptools_scm[toml]>=6.2', 'wheel']
 
 [project]
 classifiers = [
-    'Programming Language :: Python :: 3.12',
-    'Operating System :: OS Independent',
     'Framework :: Django',
+    'Operating System :: OS Independent',
+    'Programming Language :: Python :: 3.12',
 ]
 description = 'New and improved fields for Django'
 license = 'BSD-3-Clause'
@@ -22,9 +22,16 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-build = ['build', 'twine']
-fetch = ['aiohttp']
-interact = ['django-plugin-extensions']
+build = [
+    'build',
+    'twine',
+]
+fetch = [
+    'aiohttp',
+]
+interact = [
+    'django-plugin-extensions',
+]
 pre-commit = [
     'actionlint-py',
     'basedpyright',
