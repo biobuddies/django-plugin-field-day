@@ -8,16 +8,12 @@ extend-ignore-re = ['(?Rm)^.*(#|//) *noqa(: *typos)?$']
 'iTerm2' = 'iTerm2'
 
 [default.extend-words]
-'yml' = 'yaml' # http://www.yaml.org/faq.html
-'µ' = 'μ' # 0xb5 micro sign to 0x3bc Greek small mu
+'yml' = 'yaml'          # http://www.yaml.org/faq.html
+'µ' = 'μ'               # 0xb5 micro sign to 0x3bc Greek small mu
 'adoptors' = 'adoptors'
 
 [files]
-extend-exclude = [
-    'field_day/countries.py',
-    'node_modules/**',
-    'postgresql-keyring.asc',
-]
+extend-exclude = ['node_modules/**']
 ignore-global = true
 ignore-parent = true
 ignore-vcs = true

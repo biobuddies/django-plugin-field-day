@@ -25,6 +25,20 @@ fi
 .venv/bin/python -m twine upload dist/*
 """
 
+# Register the djp entry point after .config/mise.toml hooks.postinstall sync prunes
+[tasks.develop]
+run = 'uv pip install --editable . --no-deps --quiet'
+
+# dup .config/mise.toml tasks.test, adding depends
+[tasks.test]
+depends = ['develop']
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+python -m pytest --cov${PYTEST_COV-} \
+    --cov-report=term-missing:skip-covered --verbose "$@"
+'''
+
 [tasks.test-all]
 run = """
 #!/usr/bin/env bash
