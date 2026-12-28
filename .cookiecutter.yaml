@@ -22,3 +22,4 @@ default_context:
             - setuptools
         test:
             - django-plugin-database-url
+            - gunicorn
