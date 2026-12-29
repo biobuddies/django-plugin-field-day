@@ -83,7 +83,7 @@ frozenlist==1.8.0
     #   aiosignal
 gunicorn==27.0.1
     # via django-plugin-field-day (pyproject.toml)
-hadolint-py @ git+https://github.com/AleksaC/hadolint-py.git@f20b0ce524894ab7e0a90cbe4ffe6f3b259eb751
+hadolint-py @ git+https://github.com/AleksaC/hadolint-py.git@fa7bed0c49a59784f9e6f81eb4cfd94a71df840d
     # via django-plugin-field-day (pyproject.toml)
 id==1.6.1
     # via twine
