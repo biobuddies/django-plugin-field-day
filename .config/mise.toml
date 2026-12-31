@@ -44,11 +44,31 @@ else echo local
 fi
 """
 
+[tasks.fqdn]
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+fqdn=${FQDN:-}
+label='[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?'
+if [[ $fqdn && ! ${fqdn%%/*} =~ ^$label(\.$label)*\.?$ ]]; then
+    echo 'Invalid FQDN hostname' >&2
+    exit 1
+fi
+if [[ $fqdn == */* && ! ${fqdn#*/} =~ ^([A-Za-z0-9._~/-]|%[0-9A-Fa-f]{2})*$ ]]; then
+    echo 'Invalid FQDN path' >&2
+    exit 1
+fi
+echo $fqdn
+'''
+
 [tasks.giha]
 run = 'git describe --abbrev=40 --always --dirty --match=-'
 
 [tasks.orgn]
 run = 'echo biobuddies'
+
+[tasks.role]
+run = 'mise flan ROLE'
 
 [tasks.run-on-sources]
 quiet = true
@@ -84,6 +104,25 @@ else
 fi
 '''
 
+[tasks.flan]
+quiet = true
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+flan=$1
+if [[ ! $flan =~ ^[A-Z]{4}$ ]]; then
+    echo 'Expected a four-letter variable name' >&2
+    exit 1
+fi
+value=${!flan:-${2-}}
+if [[ $value && ! $value =~ ^[A-Za-z0-9._][A-Za-z0-9._-]*$ ]]; then
+    echo Invalid $flan name >&2
+    exit 1
+fi
+# shellcheck disable=SC2086 # Characters checked above.
+echo $value
+'''
+
 [tasks.tinit]
 run = """
 #!/usr/bin/env bash
@@ -95,15 +134,126 @@ tf=${INSH_TF:-terraform}
 python -m helicopyter --format_with="$tf" "$cona"
 """
 
+[tasks.tact]
+# Usage: mise tact ACTION [CONA] [ENVI] [ARGUMENTS...]
+run = """
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+action=${1:?missing action}
+if [[ ! $action =~ ^[a-z][a-z0-9-]*$ ]]; then
+    echo 'Invalid OpenTofu action' >&2
+    exit 1
+fi
+shift
+conas=$(ls deploys 2>/dev/null || true)
+if [[ ${1-} && -d deploys/$1/terraform ]]; then
+    cona=$1
+    shift
+elif [[ $conas != *[[:space:]]* && -d deploys/$conas/terraform ]]; then
+    cona=$conas
+else
+    echo 'Missing or unknown cona' >&2
+    exit 1
+fi
+[[ ${1-} && $1 != -* ]] && envi=$1 && shift || envi=''
+if [[ $envi == default ]]; then
+    echo 'The default workspace behaves inconsistently.'
+    echo 'If you only have one environment, please name it `main`.'
+    exit 1
+fi
+if [[ ! $envi && $action =~ ^(apply|plan)$ ]]; then
+    echo 'Missing envi' >&2
+    exit 1
+fi
+CONA=$cona mise flan CONA >/dev/null
+[[ ! $envi ]] || ENVI=$envi mise flan ENVI >/dev/null
+python -m helicopyter --format_with="$INSH_TF" $cona
+if [[ $action == init ]]; then
+    "$INSH_TF" -chdir=deploys/$cona/terraform init "$@"
+else
+    "$INSH_TF" -chdir=deploys/$cona/terraform init
+fi
+# Just trying to create the workspace as needed
+[[ ! $envi ]] || "$INSH_TF" -chdir=deploys/$cona/terraform workspace select -or-create $envi
+[[ $action != init ]] || exit 0
+# Always set TF_WORKSPACE explicitly; don't rely on this side effect
+TF_VAR_giha=$(mise giha)
+TF_VAR_tabr=$(mise tabr)
+TF_WORKSPACE=$envi
+export TF_VAR_giha TF_VAR_tabr TF_WORKSPACE
+"$INSH_TF" -chdir=deploys/$cona/terraform $action "$@"
+"""
+
 # Leaf tasks
 [tasks.actionlint]
 run = 'actionlint "$@"'
+
+[tasks.autoformat-dj-html]
+# Resolve long attribute and other potential formatting differences in favor of prettier
+run = '''
+mise run-on-sources djlint \*.dj.html --quiet --reformat --profile=django "$@" 2>/dev/null \
+    || test $? -eq 1
+mise run-on-sources prettier \*.dj.html --write "$@"
+mise run-on-sources djlint \*.dj.html --lint --quiet --profile=django "$@"
+'''
+
+[tasks.autoformat-hj-yaml]
+# djlint --reformat indents tags by Jinja nesting, breaking YAML structure, so prettier formats
+run = '''
+mise run-on-sources prettier '*.hj.yaml' --write "$@"
+mise run-on-sources python '*.hj.yaml' -m meek.djlint_hash_jinja --lint --profile=jinja --quiet \
+    "$@"
+'''
+
+[tasks.autoformat-j2-bash]
+# Preserve leading space so djlint leaves Bash indentation to shfmt
+run = '''
+mise run-on-sources djlint '*.j2.bash' \
+    --no-function-formatting --preserve-blank-lines --preserve-leading-space --quiet --reformat \
+    --profile=jinja "$@" 2>/dev/null || test $? -eq 1
+mise run-on-sources shfmt '*.j2.bash' \
+    --binary-next-line --case-indent --simplify --write \
+    --indent 4 --language-dialect bash "$@"
+'''
+
+[tasks.autoformat-j2-html]
+# Resolve long attribute and other potential formatting differences in favor of prettier
+run = '''
+mise run-on-sources djlint \*.j2.html --quiet --reformat --profile=jinja "$@" 2>/dev/null \
+    || test $? -eq 1
+mise run-on-sources prettier \*.j2.html --write "$@"
+mise run-on-sources djlint \*.j2.html --lint --quiet --profile=jinja "$@"
+'''
+
+[tasks.autoformat-py]
+# Format after fixing, since fixes can reflow code; ruff format also covers Markdown code blocks
+# Suppress django-upgrade return code 1 for rewritten so ruff still runs
+run = '''
+mise run-on-sources django-upgrade \*.py "$@" || test $? -eq 1
+mise run-on-sources ruff "*.py{,i}" check --force-exclude --fix "$@"
+mise run-on-sources ruff "*.{md,py,pyi}" format --force-exclude "$@"
+'''
+
+[tasks.autoformat-toml]
+run = '''
+mise run-on-sources python '*/mise.toml */mise.j2.toml' .config/shfmt_mise.py
+mise run-on-sources prettier '*.toml :!*.dj.* :!*.hj.* :!*.j2.*' --write "$@"
+'''
 
 [tasks.bash]
 run = 'env bash --login -o errexit -o pipefail'
 
 [tasks.basedpyright]
 run = 'mise run-on-sources basedpyright "*.py{,i}" --level error "$@"'
+
+[tasks.build]
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+if [[ -f Dockerfile && -f compose.yaml ]]; then
+    docker compose --progress=plain build "$@"
+fi
+'''
 
 [tasks.cookiecutter]
 run = '''
@@ -117,23 +267,64 @@ fi
 cookiecutter --config-file .cookiecutter.yaml --no-input --overwrite-if-exists "$template"
 '''
 
-[tasks.django-upgrade]
-run = 'mise run-on-sources django-upgrade \*.py "$@"'
-
-[tasks.djlint-django]
-run = 'mise run-on-sources djlint \*.dj.html --profile=django --reformat "$@"'
-
-[tasks.djlint-jinja]
-run = 'mise run-on-sources djlint \*.j2.html --profile=jinja --reformat "$@"'
+[tasks.deploy]
+run = ':'
 
 [tasks.end-of-file-fixer]
 run = 'mise run-on-sources end-of-file-fixer . "$@"'
+
+[tasks.gh-pr-edit]
+quiet = true
+# Usage: mise gh-pr-edit FIELD NUMBER LEASE < CONTENT, with LEASE from mise gh-pr-read
+# GitHub ignores If-Match on PATCH, so this lease leaves a sub-second race
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+field=${1:?missing title or body} number=${2:?missing number} lease=${3:?missing lease}
+repository=$(git remote get-url origin | sed -E 's,.*[:/]([^/]+/[^/]+)$,\1,; s,\.git$,,')
+path=repos/$repository/pulls/$number
+current=$(gh api "$path" --jq ".$field // \"\"")
+hash=$(printf '%s\n' "$current" | sha256sum | cut -c1-16)
+if [[ $hash != "$lease" ]]; then
+    printf 'Lease %s broken by concurrent edit to lease %s:\n%s\n' "$lease" "$hash" "$current" >&2
+    exit 1
+fi
+content=$(cat)
+if [[ ${CLAUDE_CODE_REMOTE-} == true ]]; then
+    # CCW's proxy appends a footer to gh api body edits; its GitHub MCP tool does not
+    IFS=/ read -r _ owner repo _ number <<<"$path"
+    echo 'Lease held; make this call:'
+    jq --null-input --arg content "$content" --arg field "$field" --arg owner "$owner" \
+        --arg repo "$repo" --argjson number "$number" \
+        '{tool: "mcp__github__update_pull_request", owner: $owner, repo: $repo,
+            pullNumber: $number, ($field): $content}'
+    exit 0
+fi
+gh api "$path" --jq .html_url --method PATCH -f "$field=$content"
+'''
+
+[tasks.gh-pr-read]
+quiet = true
+# Usage: mise gh-pr-read FIELD NUMBER; prints FIELD to stdout and its lease to stderr
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+field=${1:?missing title or body} number=${2:?missing number}
+repository=$(git remote get-url origin | sed -E 's,.*[:/]([^/]+/[^/]+)$,\1,; s,\.git$,,')
+path=repos/$repository/pulls/$number
+current=$(gh api "$path" --jq ".$field // \"\"")
+printf '%s\n' "$current"
+printf 'lease %s\n' "$(printf '%s\n' "$current" | sha256sum | cut -c1-16)" >&2
+'''
 
 [tasks.hadolint]
 run = 'mise run-on-sources hadolint "*Dockerfile*" "$@"'
 
 [tasks.helicopyter]
 run = 'python -m helicopyter --format_with=${INSH_TF:-terraform} all "$@"'
+
+[tasks.lychee]
+run = 'lychee --no-progress "$@" .'
 
 [tasks.mailmap]
 run = """
@@ -151,6 +342,80 @@ done
 exit $return_code
 """
 
+[tasks.merge]
+description = 'Cleanly squash and merge GitHub pull request by number or branch'
+quiet = true
+usage = '''
+arg "[target]" help="PR number or head branch (default: current branch); merges its stack up to here"
+flag "-R --repo <repository>" help="OWNER/REPO (default: origin)"
+'''
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+repository=${usage_repo:-${GH_REPO:-}}
+if [[ ! $repository ]]; then
+    repository=$(git remote get-url origin | sed -E 's,.*[:/]([^/]+/[^/]+)$,\1,; s,\.git$,,')
+fi
+path=repos/$repository/pulls
+if [[ ${usage_target:-} =~ ^[0-9]+$ ]]; then
+    pull=$(gh api "$path/$usage_target")
+else
+    usage_target=${usage_target:-$(git branch --show-current)}
+    pull=$(gh api "$path" --method GET -f "head=${repository%/*}:${usage_target:?detached HEAD}" \
+        | jq -e 'if length == 1 then .[0] else error("Expected one open PR, found \(length)") end')
+fi
+# Sync with .github/workflows/clean-pr.yaml:23 jobs.clean
+start='(^|[\r\n]+)(-{3,}[\r\n]+)?'
+credit='(generated|created|made|powered|written) (by|with|using) '
+link='([\r\n]+https?://\S+)?'
+ad="(🤖 Generated with Claude Code|Co-authored-by: [^\r\n]+|(Claude-Session: )?\
+https://claude\.ai/code/session_[[:alnum:]_-]+|\
+\[Codex Task]\(https://chatgpt\.com/codex/[^[:space:])]+\))"
+payload=$(jq -j '.body // ""' <<<"$pull" \
+    | sed -Ez "
+        :again
+        s@$start(🤖 +|[_*]+)${credit}[^\n]+$link\s*\$@@I
+        s@$start$credit(\[|https?://)[^\n]+$link\s*\$@@I
+        s@(^|[\r\n]+)(---[\r\n]+|\r?\n)${credit}[^\n]+$link\s*\$@@I
+        s@$start$ad\s*\$@@I
+        s@^${ad}[[:blank:]]*[\r\n]+@@I
+        s@[\r\n]+${ad}[[:blank:]]*(\r?\n)@\3@I
+        t again
+    " \
+    | jq -Rse --argjson pull "$(jq -c '{number, title, sha: .head.sha}' <<<"$pull")" '
+        select($pull.number and $pull.sha and $pull.title) | {
+            merge_action: "direct_merge",
+            merge_method: "squash",
+            sha: $pull.sha,
+            commit_title: "\($pull.title) (#\($pull.number))",
+            commit_message: .
+        }')
+path+=/$(jq -r .number <<<"$pull")/merge-async
+result=$(gh api "$path" --method PUT --input - <<<"$payload")
+while [[ $(jq -r .status <<<"$result") == pending && $SECONDS -lt 60 ]]; do
+    sleep 1
+    result=$(gh api "$path/$(jq -r .details.uuid <<<"$result")")
+done
+jq -e '., .status == "merged"' <<<"$result"
+'''
+
+[tasks.check-branch]
+run = """
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+branch=${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-$(git branch --show-current)}}
+[[ $branch =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]] && exit 0
+echo 'Branch names must use lowercase letters and digits separated by single hyphens.' >&2
+exit 1
+"""
+
+[tasks.check-django]
+run = '''
+python -m manage check
+python -m manage makemigrations --check
+python -m gunicorn config.wsgi --check-config
+'''
+
 [tasks.no-field-separators]
 run = """
 #!/usr/bin/env bash
@@ -166,6 +431,60 @@ printf '%s' "$paths"
 exit 1
 """
 
+[tasks.checkout]
+# Usage: mise checkout [[ORGN/]CONA[@TABR]...]
+# Clone arguments and .cookiecutter.yaml peer_checkouts
+# Ensure ~/code/$CONA works (../$CONA doesn't everywhere)
+run = '''
+#!/usr/bin/env python
+from pathlib import Path
+from subprocess import check_call, check_output
+from sys import argv
+
+from yaml import safe_load
+
+envi = check_output(['mise', 'envi'], text=True).strip()
+toplevel = Path(check_output(['git', 'rev-parse', '--show-toplevel'], text=True).removesuffix('\n'))
+code = Path.home() / 'code'
+organizations = {
+    'gitignore': 'github',
+    'helicopyter': 'biobuddies',
+    'meek': 'biobuddies',
+    'speedrun': 'biobuddies',
+    'terraform-provider-cloudflare': 'cloudflare',
+    'wriggle': 'biobuddies',
+}
+cookiecutter = toplevel / '.cookiecutter.yaml'
+required = (safe_load(cookiecutter.read_text()) if cookiecutter.exists() else {}).get(
+    'default_context', {}
+).get('peer_checkouts', [])
+code.mkdir(parents=True, exist_ok=True)
+paths = [toplevel]
+for peer in [*required, *argv[1:]]:
+    repository, _, tabr = (peer if '@' in peer else f'{peer}@main').partition('@')
+    repository = repository if '/' in repository else f'{organizations[repository]}/{repository}'
+    paths.append(path := toplevel.parent / repository.split('/')[-1])
+    # Adopt actions/checkout's nested path rather than cloning a duplicate
+    nested = toplevel / path.name
+    if envi == 'github' and not path.exists() and (nested / '.git').exists():
+        path.symlink_to(nested, target_is_directory=True)
+    if path.exists():
+        check_call(['git', '-C', str(path), 'fetch', '--', 'origin', tabr])
+    else:
+        check_call([
+            'git',
+            'clone',
+            f'--branch={tabr}',
+            '--filter=blob:none',
+            f'https://github.com/{repository}.git',
+            str(path),
+        ])
+for path in paths if toplevel.parent != code else []:
+    link = code / path.name
+    if not link.exists():
+        link.symlink_to(path, target_is_directory=True)
+'''
+
 [tasks.prettier-write]
 # Markdown skipped to conserve vertical space
 run = 'mise run-on-sources prettier "*.{html,j2.html,js,json,jsx,toml,ts,tsx,yaml}" --write "$@"'
@@ -173,11 +492,17 @@ run = 'mise run-on-sources prettier "*.{html,j2.html,js,json,jsx,toml,ts,tsx,yam
 [tasks.pyrefly]
 run = 'mise run-on-sources pyrefly "*.py{,i}" check "$@"'
 
-[tasks.ruff-check-fix]
-run = 'mise run-on-sources ruff "*.py{,i}" check --force-exclude --fix "$@"'
-
-[tasks.ruff-format]
-run = 'mise run-on-sources ruff "*.{md,py,pyi}" format --force-exclude "$@"'
+[tasks.release]
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+prefix=$(date -u +v%Y.%-U.)
+git fetch --tags
+latest=$(git tag --list "$prefix*" --sort=-version:refname | head -1)
+count=${latest#"$prefix"}
+gh release create "$prefix$((${count:-0} + 1))" --generate-notes --target="$(git rev-parse HEAD)"
+git fetch --tags
+'''
 
 [tasks.set-environment]
 run = """
@@ -205,6 +530,9 @@ mise run-on-sources shfmt "*.{bash,sh}" \
     --binary-next-line --case-indent --simplify --write \
     --indent 4 --language-dialect bash "$@"
 '''
+
+[tasks.styleforce]
+run = 'AUTOFORMAT_EXCLUDES=${AUTOFORMAT_EXCLUDES-} mise run-on-sources styleforce "*.py{,i}" "$@"'
 
 [tasks.tabularize]
 run = """
@@ -248,6 +576,20 @@ python -m pytest --cov${PYTEST_COV-} \
     --cov-report=term-missing:skip-covered --verbose "$@"
 '''
 
+[tasks.tofu-trim]
+# Keep only planned actions and results, or everything when OpenTofu never got that far
+run = '''
+#!/usr/bin/env bash
+set -o errexit -o nounset -o pipefail
+output=$(cat)
+trimmed=$(awk '
+    !on && /^No changes|Error:/ { on = 1 }
+    on && !/^(─)+$/ && !/^Note: You didn.t use the -out option/ && !/^guarantee to take exactly/
+    !on && /following actions.*:$/ { on = 1 }
+' <<<"$output")
+printf '%s\n' "${trimmed:-$output}"
+'''
+
 [tasks.tplan]
 run = """
 #!/usr/bin/env bash
@@ -279,6 +621,9 @@ mise tinit "$cona"
 ${INSH_TF:-terraform} -chdir="deploys/$cona/terraform" validate "$@"
 """
 
+[tasks.mise-lock]
+run = 'mise lock "$@"'
+
 [tasks.npm-package-lock]
 run = 'npm install --package-lock-only "$@"'
 
@@ -306,6 +651,58 @@ run = 'mise x -- gh run list --branch $(git branch --show-current) --limit 1 --j
 
 [tasks.yamllint]
 run = 'mise run-on-sources yamllint \*.yaml "$@"'
+
+# Task collections
+[tasks.change-lines]
+# Partitioned by extension, so these run in parallel without writing the same file
+depends = [
+    'autoformat-dj-html',
+    'autoformat-hj-yaml',
+    'autoformat-j2-bash',
+    'autoformat-j2-html',
+    'autoformat-py',
+    'autoformat-toml',
+    'prettier-write',
+    'shfmt',
+]
+
+[tasks.fix-every-extension]
+# Each of these may write any file, so they run one at a time
+run = '''
+mise end-of-file-fixer
+mise trailing-whitespace-fixer
+mise typos
+'''
+
+[tasks.keep-lines]
+depends = [
+    'actionlint',
+    'check-branch',
+    'check-django',
+    'hadolint',
+    'mailmap',
+    'no-field-separators',
+    'pyrefly',
+    'shellcheck',
+    'uv-pip-check',
+    'validate-pyproject',
+    'yamllint',
+]
+
+[tasks.django-upgrade]
+run = 'mise run-on-sources django-upgrade \*.py "$@"'
+
+[tasks.djlint-django]
+run = 'mise run-on-sources djlint \*.dj.html --profile=django --reformat "$@"'
+
+[tasks.djlint-jinja]
+run = 'mise run-on-sources djlint \*.j2.html --profile=jinja --reformat "$@"'
+
+[tasks.ruff-check-fix]
+run = 'mise run-on-sources ruff "*.py{,i}" check --force-exclude --fix "$@"'
+
+[tasks.ruff-format]
+run = 'mise run-on-sources ruff "*.{md,py,pyi}" format --force-exclude "$@"'
 
 # Task collections
 [tasks.pre-commit-fast]
