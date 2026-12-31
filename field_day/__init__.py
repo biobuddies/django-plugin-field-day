@@ -141,7 +141,7 @@ def urlpatterns() -> list:
     return []
 
 
-APPS_BY_MODEL = {'Country': 'addresses', 'Region': 'addresses'}
+APPS_BY_MODEL = {'Country': 'addresses', 'Marker': 'markers', 'Region': 'addresses'}
 
 
 def detect_models(root: Path) -> set[str]:

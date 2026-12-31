@@ -136,7 +136,11 @@ def test_strftime_now_utc_offset():
 
 @mark.parametrize(
     ('chosen', 'expected'),
-    (({}, []), ({'FIELD_DAY_MODELS': ('Country', 'Region')}, ['field_day.addresses'])),
+    (
+        ({}, []),
+        ({'FIELD_DAY_MODELS': ('Country', 'Region')}, ['field_day.addresses']),
+        ({'FIELD_DAY_MODELS': ('Marker',)}, ['field_day.markers']),
+    ),
 )
 def test_settings_installs_apps_of_chosen_models(chosen: dict, expected: list, tmp_path: Path):
     current_settings = {'BASE_DIR': tmp_path, 'INSTALLED_APPS': ['djp'], **chosen}
@@ -200,3 +204,11 @@ def test_explicit_empty_models_override_detection(tmp_path: Path):
 def test_settings_rejects_unknown_or_partial_apps(message: str, models: tuple):
     with raises(ImproperlyConfigured, match=message):
         install_settings({'FIELD_DAY_MODELS': models, 'INSTALLED_APPS': []})
+
+
+def test_detect_models_finds_references_by_any_plugin_label(tmp_path: Path):
+    (tmp_path / 'models.py').write_text(
+        "ForeignKey('field_day_markers.Marker', on_delete=CASCADE)\n"
+    )
+
+    assert detect_models(tmp_path) == {'Marker'}
