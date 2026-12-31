@@ -2,6 +2,7 @@
 # Override from mise.toml
 [settings]
 experimental = true
+lockfile = true
 
 [settings.python]
 uv_venv_auto = 'create|source'
@@ -700,7 +701,7 @@ uv pip compile --all-extras --output-file requirements.txt --quiet \
 '''
 
 [tasks.update-lock-files]
-depends = ['npm-package-lock', 'uv-pip-compile']
+depends = ['mise-lock', 'npm-package-lock', 'uv-pip-compile']
 
 [tasks.validate-pyproject]
 run = 'validate-pyproject pyproject.toml "$@"'
